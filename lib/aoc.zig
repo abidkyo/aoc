@@ -288,4 +288,85 @@ test "iterator2slice" {
     try std.testing.expectEqualStrings("zig", result[2]);
 }
 
+pub fn parseIntSlice(
+    comptime T: type,
+    allocator: Allocator,
+    items: []const []const u8,
+) ![]T {
+    var list = try std.ArrayList(T).initCapacity(allocator, items.len);
+    defer list.deinit(allocator);
+
+    for (items) |item| {
+        const number = try std.fmt.parseInt(T, item, 10);
+        try list.appendBounded(number);
+    }
+    return list.toOwnedSlice(allocator);
+}
+
+test "parseIntSlice usize" {
+    const allocator = std.testing.allocator;
+
+    const items: []const []const u8 = &.{ "123", "456", "789" };
+    const expected: []const usize = &.{ 123, 456, 789 };
+
+    const actual = try parseIntSlice(usize, allocator, items);
+    defer allocator.free(actual);
+
+    try std.testing.expectEqualSlices(usize, expected, actual);
+}
+
+test "parseIntSlice isize" {
+    const allocator = std.testing.allocator;
+
+    const items: []const []const u8 = &.{ "-123", "-456", "-789" };
+    const expected: []const isize = &.{ -123, -456, -789 };
+
+    const actual = try parseIntSlice(isize, allocator, items);
+    defer allocator.free(actual);
+
+    try std.testing.expectEqualSlices(isize, expected, actual);
+}
+
+pub fn extractInts(
+    comptime T: type,
+    allocator: std.mem.Allocator,
+    line: []const u8,
+) ![]T {
+    const is_signed = @typeInfo(T).int.signedness == .signed;
+
+    var list = try std.ArrayList(T).initCapacity(allocator, line.len);
+    defer list.deinit(allocator);
+
+    var i: usize = 0;
+    while (i < line.len) {
+        const is_neg_start = is_signed and line[i] == '-' and
+            i + 1 < line.len and std.ascii.isDigit(line[i + 1]);
+
+        if (is_neg_start or std.ascii.isDigit(line[i])) {
+            const start = i;
+            if (is_neg_start) i += 1;
+
+            while (i < line.len and std.ascii.isDigit(line[i])) : (i += 1) {}
+
+            const number = try std.fmt.parseInt(T, line[start..i], 10);
+            try list.appendBounded(number);
+        } else {
+            i += 1;
+        }
+    }
+
+    return list.toOwnedSlice(allocator);
+}
+test "extractInts" {
+    const allocator = std.testing.allocator;
+
+    const line = "Sensor A: temp=-14C, humidity=82%, range=[100..250], err=-5";
+    const expected: []const isize = &.{ -14, 82, 100, 250, -5 };
+
+    const actual = try extractInts(isize, allocator, line);
+    defer allocator.free(actual);
+
+    try std.testing.expectEqualSlices(isize, expected, actual);
+}
+
 // EOF -------------------------------------------------------------------------
