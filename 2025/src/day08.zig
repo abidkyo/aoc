@@ -69,10 +69,10 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     const target: usize = if (test_run) 10 else 1000;
     for (0.., states.items) |t, state| {
         if (t == target) {
-            var counter: Counter = .init(allocator);
-            defer counter.deinit();
+            var counter: Counter = .empty;
+            defer counter.deinit(allocator);
 
-            try counter.addFromSlice(map);
+            try counter.addFromSlice(allocator, map);
             counter.sortDesc();
 
             const largest: @Vector(3, usize) = counter.values()[0..3].*;
@@ -98,11 +98,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2025,
@@ -114,8 +112,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

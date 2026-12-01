@@ -1,11 +1,11 @@
 // -----------------------------------------------------------------------------
 
 const std = @import("std");
+const Io = std.Io;
 const Allocator = std.mem.Allocator;
-const Writer = std.io.Writer;
 
-pub fn getSession() ![]const u8 {
-    const aoc_session = std.posix.getenv("AOC_SESSION");
+pub fn getSession(map: *std.process.Environ.Map) ![]const u8 {
+    const aoc_session = map.get("AOC_SESSION");
 
     if (aoc_session) |session| {
         return session;
@@ -14,15 +14,13 @@ pub fn getSession() ![]const u8 {
     }
 }
 
-pub fn checkInputAvailable(allocator: Allocator, year: u16, day: u8) !void {
-    const date_str = try std.fmt.allocPrint(
-        allocator,
+pub fn checkInputAvailable(allocator: Allocator, io: Io, year: u16, day: u8) !void {
+    const date_str = try allocator.print(
         "{d}-12-{d} 06:00",
         .{ year, day },
     );
 
-    const res = try std.process.Child.run(.{
-        .allocator = allocator,
+    const res = try std.process.run(allocator, io, .{
         .argv = &[_][]const u8{ "date", "-d", date_str, "+%s" },
     });
 
@@ -31,31 +29,34 @@ pub fn checkInputAvailable(allocator: Allocator, year: u16, day: u8) !void {
         std.mem.trimEnd(u8, res.stdout, "\n"),
         10,
     );
-    const epoch_now = std.time.timestamp();
+    const epoch_now = std.Io.Timestamp.now(io, .real).toSeconds();
 
     if (epoch_aoc > epoch_now) {
         return error.InputNotYetAvailable;
     }
 }
 
-pub fn downloadInputToFile(allocator: Allocator, year: u16, day: u8) !void {
-    const filename = try std.fmt.allocPrint(
-        allocator,
+pub fn downloadInputToFile(
+    allocator: Allocator,
+    io: Io,
+    year: u16,
+    day: u8,
+    session: []const u8,
+) !void {
+    const filename = try allocator.print(
         "{d}/input/day{d:0>2}.txt",
         .{ year, day },
     );
-    if (std.fs.cwd().access(filename, .{})) |_| {
+    if (Io.Dir.cwd().access(io, filename, .{})) |_| {
         std.log.info("input already available: {s}", .{filename});
         return;
     } else |_| {}
 
-    try checkInputAvailable(allocator, year, day);
+    try checkInputAvailable(allocator, io, year, day);
 
-    const session = try getSession();
-    const cookie = try std.fmt.allocPrint(allocator, "session={s}", .{session});
+    const cookie = try allocator.print("session={s}", .{session});
 
-    const url = try std.fmt.allocPrint(
-        allocator,
+    const url = try allocator.print(
         "https://adventofcode.com/{d}/day/{d}/input",
         .{ year, day },
     );
@@ -64,11 +65,12 @@ pub fn downloadInputToFile(allocator: Allocator, year: u16, day: u8) !void {
         .{ .name = "User-Agent", .value = "abidkyo @ github.com/abidkyo" },
     };
 
-    var writer: std.io.Writer.Allocating = .init(allocator);
+    var writer: Io.Writer.Allocating = .init(allocator);
     defer writer.deinit();
 
     var client: std.http.Client = .{
         .allocator = allocator,
+        .io = io,
     };
     defer client.deinit();
 
@@ -83,7 +85,7 @@ pub fn downloadInputToFile(allocator: Allocator, year: u16, day: u8) !void {
         return error.DownloadInputFailed;
     }
 
-    try std.fs.cwd().writeFile(.{
+    try Io.Dir.cwd().writeFile(io, .{
         .sub_path = filename,
         .data = writer.written(),
     });
@@ -91,65 +93,62 @@ pub fn downloadInputToFile(allocator: Allocator, year: u16, day: u8) !void {
     std.log.info("input downloaded: {s}", .{filename});
 }
 
-pub fn createFiles(allocator: Allocator, year: u16, day: u8) !void {
-    const src_dirname = try std.fmt.allocPrint(
-        allocator,
+pub fn createFiles(allocator: Allocator, io: Io, year: u16, day: u8) !void {
+    const src_dirname = try allocator.print(
         "{d}/src",
         .{year},
     );
-    _ = try std.fs.cwd().makePath(src_dirname);
+    _ = try Io.Dir.cwd().createDirPath(io, src_dirname);
 
-    const input_dirname = try std.fmt.allocPrint(
-        allocator,
+    const input_dirname = try allocator.print(
         "{d}/input",
         .{year},
     );
-    _ = try std.fs.cwd().makePath(input_dirname);
+    _ = try Io.Dir.cwd().createDirPath(io, input_dirname);
 
-    const testinput_name = try std.fmt.allocPrint(
-        allocator,
+    const testinput_name = try allocator.print(
         "{d}/input/day{d:0>2}_test.txt",
         .{ year, day },
     );
-    if (std.fs.cwd().access(testinput_name, .{})) |_| {
+    if (Io.Dir.cwd().access(io, testinput_name, .{})) |_| {
         std.log.info("file available: {s}", .{testinput_name});
     } else |_| {
-        const testinput_file = try std.fs.cwd().createFile(testinput_name, .{});
-        defer testinput_file.close();
+        const testinput_file = try Io.Dir.cwd().createFile(io, testinput_name, .{});
+        defer testinput_file.close(io);
 
         std.log.info("file created: {s}", .{testinput_name});
     }
 
-    const src_name = try std.fmt.allocPrint(
-        allocator,
+    const src_name = try allocator.print(
         "{d}/src/day{d:0>2}.zig",
         .{ year, day },
     );
 
-    if (std.fs.cwd().access(src_name, .{})) |_| {
+    if (Io.Dir.cwd().access(io, src_name, .{})) |_| {
         std.log.info("file available: {s}", .{src_name});
     } else |_| {
-        var template = try std.fs.cwd().readFileAlloc(
-            allocator,
+        var template = try Io.Dir.cwd().readFileAlloc(
+            io,
             "lib/template.zig",
-            std.math.maxInt(usize),
+            allocator,
+            .unlimited,
         );
         template = try std.mem.replaceOwned(
             u8,
             allocator,
             template,
             "\"{{year}}\"",
-            try std.fmt.allocPrint(allocator, "{d}", .{year}),
+            try allocator.print("{d}", .{year}),
         );
         template = try std.mem.replaceOwned(
             u8,
             allocator,
             template,
             "\"{{day}}\"",
-            try std.fmt.allocPrint(allocator, "{d}", .{day}),
+            try allocator.print("{d}", .{day}),
         );
 
-        _ = try std.fs.cwd().writeFile(.{
+        _ = try Io.Dir.cwd().writeFile(io, .{
             .sub_path = src_name,
             .data = template,
         });
@@ -158,13 +157,13 @@ pub fn createFiles(allocator: Allocator, year: u16, day: u8) !void {
     }
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
-    const allocator = arena.allocator();
+    const session = try getSession(init.environ_map);
 
-    var args = try std.process.argsWithAllocator(allocator);
+    var args = try init.minimal.args.iterateAllocator(allocator);
     defer args.deinit();
 
     _ = args.skip();
@@ -183,8 +182,8 @@ pub fn main() !void {
 
     while (args.next()) |arg| {
         switch (arg[0]) {
-            'c' => try createFiles(allocator, year, day),
-            'i' => try downloadInputToFile(allocator, year, day),
+            'c' => try createFiles(allocator, io, year, day),
+            'i' => try downloadInputToFile(allocator, io, year, day, session),
             else => return,
         }
     }

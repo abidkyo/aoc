@@ -27,7 +27,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
 
     var it = std.mem.splitScalar(u8, data, '\n');
     while (it.next()) |line| {
-        const sep = std.mem.indexOfScalar(u8, line, ',').?;
+        const sep = std.mem.findScalar(u8, line, ',').?;
         points.appendAssumeCapacity(.{
             try std.fmt.parseUnsigned(i32, line[0..sep], 10),
             try std.fmt.parseUnsigned(i32, line[sep + 1 ..], 10),
@@ -53,11 +53,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2025,
@@ -69,8 +67,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

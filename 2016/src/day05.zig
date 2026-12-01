@@ -19,14 +19,14 @@ pub const Result = struct {
 pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     _ = test_run;
 
-    var result: Result = .{ .p1 = .{0} ** 8, .p2 = .{0} ** 8 };
+    var result: Result = .{ .p1 = @splat(0), .p2 = @splat(0) };
 
     var num: u32 = 0;
     var i: u8 = 0;
     var j: u8 = 0;
 
     while (i < 8 or j < 8) {
-        const secret = try std.fmt.allocPrint(allocator, "{s}{d}", .{ data, num });
+        const secret = try allocator.print("{s}{d}", .{ data, num });
         const hash = Md5.hashResult(secret);
 
         if (i < 8 and hash[0] == 0 and hash[1] == 0 and hash[2] < 16) {
@@ -48,11 +48,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2016,
@@ -64,8 +62,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

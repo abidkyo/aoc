@@ -30,11 +30,11 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     defer least.deinit(allocator);
 
     for (0..lines[0].len) |c| {
-        var count: Counter = .init(allocator);
-        defer count.deinit();
+        var count: Counter = .empty;
+        defer count.deinit(allocator);
 
         for (lines) |line| {
-            try count.increment(line[c], 1);
+            try count.increment(allocator, line[c], 1);
         }
 
         count.sortDesc();
@@ -50,11 +50,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2016,
@@ -66,8 +64,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

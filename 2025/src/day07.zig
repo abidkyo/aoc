@@ -25,30 +25,30 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     const lines = try aoc.splitlines(allocator, data);
     defer allocator.free(lines);
 
-    var beams: Counter = .init(allocator);
-    defer beams.deinit();
+    var beams: Counter = .empty;
+    defer beams.deinit(allocator);
 
-    const start = std.mem.indexOfScalar(u8, lines[0], 'S').?;
-    try beams.increment(start, 1);
+    const start = std.mem.findScalar(u8, lines[0], 'S').?;
+    try beams.increment(allocator, start, 1);
 
     var j: usize = 2;
     while (j < lines.len) : (j += 2) {
         const line = lines[j];
 
-        var new: Counter = .init(allocator);
-        defer new.deinit();
-        try new.map.ensureTotalCapacity(@intCast(line.len));
+        var new: Counter = .empty;
+        defer new.deinit(allocator);
+        try new.map.ensureTotalCapacity(allocator, @intCast(line.len));
 
         for (beams.keys(), beams.values()) |i, n| {
             if (line[i] == '^') {
                 result.p1 += 1;
-                try new.increment(i - 1, n);
-                try new.increment(i + 1, n);
+                try new.increment(allocator, i - 1, n);
+                try new.increment(allocator, i + 1, n);
             } else {
-                try new.increment(i, n);
+                try new.increment(allocator, i, n);
             }
         }
-        beams = try new.clone();
+        beams = try new.clone(allocator);
     }
 
     result.p2 = beams.total();
@@ -56,11 +56,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2025,
@@ -72,8 +70,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------
 
 const std = @import("std");
+const array_hash_map = std.array_hash_map;
 const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
@@ -27,10 +28,10 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     var d: u2 = pos.dir4.len - 1;
     var n: u8 = 0;
 
-    var seen = std.AutoArrayHashMap(pos.Point, void).init(allocator);
-    defer seen.deinit();
+    var seen = array_hash_map.Auto(pos.Point, void).empty;
+    defer seen.deinit(allocator);
 
-    try seen.ensureTotalCapacity(data.len);
+    try seen.ensureTotalCapacity(allocator, data.len);
 
     while (it.next()) |instr| {
         d = switch (instr[0]) {
@@ -47,7 +48,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
                 result.p2 = @intCast(pos.manhattan_distance(curr, pos.origin));
             }
 
-            try seen.put(curr, {});
+            try seen.put(allocator, curr, {});
         }
     }
 
@@ -56,11 +57,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2016,
@@ -72,8 +71,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

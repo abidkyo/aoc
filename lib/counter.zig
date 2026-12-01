@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------
 
 const std = @import("std");
+const array_hash_map = std.array_hash_map;
 const Allocator = std.mem.Allocator;
 const test_allocator = std.testing.allocator;
 
@@ -10,16 +11,14 @@ pub fn Counter(comptime K: type) type {
 
         const Self = @This();
 
-        pub fn init(allocator: Allocator) Self {
-            return .{ .map = .init(allocator) };
+        pub const empty: Self = .{ .map = .empty };
+
+        pub fn deinit(self: *Self, allocator: Allocator) void {
+            self.map.deinit(allocator);
         }
 
-        pub fn deinit(self: *Self) void {
-            self.map.deinit();
-        }
-
-        pub fn clone(self: Self) !Self {
-            const new_map = try self.map.clone();
+        pub fn clone(self: Self, allocator: Allocator) !Self {
+            const new_map = try self.map.clone(allocator);
             return .{ .map = new_map };
         }
 
@@ -41,20 +40,20 @@ pub fn Counter(comptime K: type) type {
             return sum;
         }
 
-        pub fn increment(self: *Self, item: K, n: usize) !void {
+        pub fn increment(self: *Self, allocator: Allocator, item: K, n: usize) !void {
             const val = self.map.get(item) orelse 0;
-            try self.map.put(item, val + n);
+            try self.map.put(allocator, item, val + n);
         }
 
-        pub fn addFromSlice(self: *Self, slice: []const K) !void {
-            try self.map.ensureUnusedCapacity(slice.len);
+        pub fn addFromSlice(self: *Self, allocator: Allocator, slice: []const K) !void {
+            try self.map.ensureUnusedCapacity(allocator, slice.len);
 
-            for (slice) |item| try self.increment(item, 1);
+            for (slice) |item| try self.increment(allocator, item, 1);
         }
 
-        pub fn addFromIterator(self: *Self, it: anytype) !void {
-            try self.map.ensureUnusedCapacity(it.buffer.len);
-            while (it.next()) |item| try self.increment(item, 1);
+        pub fn addFromIterator(self: *Self, allocator: Allocator, it: anytype) !void {
+            try self.map.ensureUnusedCapacity(allocator, it.buffer.len);
+            while (it.next()) |item| try self.increment(allocator, item, 1);
         }
 
         pub fn sortAsc(self: *Self) void {
@@ -96,24 +95,24 @@ pub fn Counter(comptime K: type) type {
 }
 
 test "increment/get item" {
-    var counter = Counter([]const u8).init(test_allocator);
-    defer counter.deinit();
+    var counter = Counter([]const u8).empty;
+    defer counter.deinit(test_allocator);
 
     try std.testing.expectEqual(counter.get("abc"), 0);
 
-    try counter.increment("abc", 1);
+    try counter.increment(test_allocator, "abc", 1);
     try std.testing.expectEqual(counter.get("abc"), 1);
 
-    try counter.increment("abc", 1);
+    try counter.increment(test_allocator, "abc", 1);
     try std.testing.expectEqual(counter.get("abc"), 2);
 }
 
 test "addFromSlice" {
-    var counter = Counter(u8).init(test_allocator);
-    defer counter.deinit();
+    var counter = Counter(u8).empty;
+    defer counter.deinit(test_allocator);
 
     const slice: []const u8 = "aaabbc";
-    try counter.addFromSlice(slice);
+    try counter.addFromSlice(test_allocator, slice);
 
     try std.testing.expectEqual(counter.get('a'), 3);
     try std.testing.expectEqual(counter.get('b'), 2);
@@ -121,13 +120,13 @@ test "addFromSlice" {
 }
 
 test "addFromIterator" {
-    var counter = Counter([]const u8).init(test_allocator);
-    defer counter.deinit();
+    var counter = Counter([]const u8).empty;
+    defer counter.deinit(test_allocator);
 
     const words: []const u8 = "my cat is a cat";
 
     var it = std.mem.tokenizeScalar(u8, words, ' ');
-    try counter.addFromIterator(&it);
+    try counter.addFromIterator(test_allocator, &it);
 
     try std.testing.expectEqual(counter.get("my"), 1);
     try std.testing.expectEqual(counter.get("cat"), 2);
@@ -136,11 +135,11 @@ test "addFromIterator" {
 }
 
 test "sort asc/desc" {
-    var counter = Counter(u8).init(test_allocator);
-    defer counter.deinit();
+    var counter = Counter(u8).empty;
+    defer counter.deinit(test_allocator);
 
     const slice: []const u8 = "bbbdaaacczzzz";
-    try counter.addFromSlice(slice);
+    try counter.addFromSlice(test_allocator, slice);
 
     counter.sortAsc();
 
@@ -174,30 +173,30 @@ test "sort asc/desc" {
 }
 
 test "total" {
-    var counter = Counter(u8).init(test_allocator);
-    defer counter.deinit();
+    var counter = Counter(u8).empty;
+    defer counter.deinit(test_allocator);
 
     const slice: []const u8 = "bbbdaaacczzzz";
-    try counter.addFromSlice(slice);
+    try counter.addFromSlice(test_allocator, slice);
 
     try std.testing.expectEqual(counter.total(), slice.len);
 }
 
 fn resolveType(comptime T: type) type {
     // rely on compile error for other types
-    if (T == []const u8) return std.StringArrayHashMap(usize);
-    return std.AutoArrayHashMap(T, usize);
+    if (T == []const u8) return array_hash_map.String(usize);
+    return array_hash_map.Auto(T, usize);
 }
 
 test "resolveType" {
     try std.testing.expectEqual(
         resolveType(u8),
-        std.AutoArrayHashMap(u8, usize),
+        array_hash_map.Auto(u8, usize),
     );
 
     try std.testing.expectEqual(
         resolveType([]const u8),
-        std.StringArrayHashMap(usize),
+        array_hash_map.String(usize),
     );
 }
 

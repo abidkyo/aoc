@@ -2,6 +2,7 @@
 // Counting Adjacents
 
 const std = @import("std");
+const array_hash_map = std.array_hash_map;
 const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
@@ -16,7 +17,7 @@ pub const Result = struct {
     }
 };
 
-const PointSet = std.AutoArrayHashMap(pos.Point, void);
+const PointSet = array_hash_map.Auto(pos.Point, void);
 
 pub fn removePaper(allocator: Allocator, paper: *PointSet) !usize {
     var removable = try std.ArrayList(pos.Point).initCapacity(allocator, 512);
@@ -43,9 +44,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
 
     var result: Result = .{ .p1 = 0, .p2 = 0 };
 
-    var paper: PointSet = .init(allocator);
-    defer paper.deinit();
-    try paper.ensureTotalCapacity(@intCast(data.len));
+    var paper: PointSet = .empty;
+    defer paper.deinit(allocator);
+    try paper.ensureTotalCapacity(allocator, @intCast(data.len));
 
     const lines = try aoc.splitlines(allocator, data);
     defer allocator.free(lines);
@@ -55,7 +56,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
             if (c != '@') continue;
 
             const p: pos.Point = .{ @intCast(x), @intCast(y) };
-            try paper.put(p, {});
+            try paper.put(allocator, p, {});
         }
     }
 
@@ -70,11 +71,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2025,
@@ -86,8 +85,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------

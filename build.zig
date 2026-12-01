@@ -6,9 +6,8 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    if (optimize == .ReleaseFast) {
-        b.exe_dir = b.getInstallPath(.{ .custom = "fast" }, "");
-    }
+    const exe_dir: std.Build.InstallDir =
+        if (optimize == .fast) .{ .custom = "fast" } else .bin;
 
     // -------------------------------------------------------------------------
 
@@ -54,7 +53,7 @@ pub fn build(b: *std.Build) void {
             const src = b.fmt("{d}/src/day{d:0>2}.zig", .{ year, day });
             const desc = b.fmt("Run AOC {d} Day {d:0>2}", .{ year, day });
 
-            std.fs.cwd().access(src, .{ .mode = .read_only }) catch continue;
+            std.Io.Dir.cwd().access(b.graph.io, src, .{ .read = true }) catch continue;
 
             const exe = b.addExecutable(.{
                 .name = name,
@@ -70,7 +69,10 @@ pub fn build(b: *std.Build) void {
             }
             modules_it.reset();
 
-            b.installArtifact(exe);
+            const install_cmd = b.addInstallArtifact(exe, .{
+                .dest_dir = .{ .override = exe_dir },
+            });
+            b.getInstallStep().dependOn(&install_cmd.step);
 
             const run_step = b.step(name, desc);
             const run_cmd = b.addRunArtifact(exe);
@@ -93,16 +95,16 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    b.installArtifact(script);
+    const install_cmd = b.addInstallArtifact(script, .{
+        .dest_dir = .{ .override = exe_dir },
+    });
+    b.getInstallStep().dependOn(&install_cmd.step);
 
     const run_script_step = b.step("script", "AOC Utility Script");
     const run_script_cmd = b.addRunArtifact(script);
     run_script_step.dependOn(&run_script_cmd.step);
     run_script_cmd.step.dependOn(b.getInstallStep());
-
-    if (b.args) |args| {
-        run_script_cmd.addArgs(args);
-    }
+    run_script_cmd.addPassthruArgs();
 
     // -------------------------------------------------------------------------
 }

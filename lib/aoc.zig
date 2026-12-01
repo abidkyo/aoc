@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const Io = std.Io;
 
 fn test_solve(_: Allocator, _: []const u8, _: bool) !TestResult {
     const result: TestResult = .{ .p1 = 1234, .p2 = "solving" };
@@ -47,20 +48,20 @@ pub fn AOCSolver(comptime T: type) type {
             std.log.info("AOC {d} Day {d:0>2}", .{ self.year, self.day });
         }
 
-        pub fn run(self: Self, allocator: Allocator, test_run: bool) !void {
+        pub fn run(self: Self, allocator: Allocator, io: Io, test_run: bool) !void {
             const filename = try self.input_filename(allocator, test_run);
             defer allocator.free(filename);
 
-            const data = try self.read_input(allocator, filename);
+            const data = try self.read_input(allocator, io, filename);
             defer allocator.free(data);
 
-            var timer = try std.time.Timer.start();
+            const start = std.Io.Timestamp.now(io, .awake);
 
             const result = try self.solve(allocator, data, test_run);
-            const duration = timer.lap();
+            const duration = start.untilNow(io, .awake);
 
             const prefix = if (test_run) "test" else "real";
-            std.log.info("{s}: {f}, t = {D}", .{ prefix, result, duration });
+            std.log.info("{s}: {f}, t = {f}", .{ prefix, result, duration });
 
             const expected_result = if (test_run) self.expected_test else self.expected_real;
 
@@ -93,8 +94,7 @@ pub fn AOCSolver(comptime T: type) type {
         ) ![]const u8 {
             const test_str = if (test_run) "_test" else "";
 
-            const filename = try std.fmt.allocPrint(
-                allocator,
+            const filename = try allocator.print(
                 "{d}/input/day{d:0>2}{s}.txt",
                 .{ self.year, self.day, test_str },
             );
@@ -104,12 +104,14 @@ pub fn AOCSolver(comptime T: type) type {
         pub fn read_input(
             _: Self,
             allocator: Allocator,
+            io: Io,
             filename: []const u8,
         ) ![]const u8 {
-            const data = try std.fs.cwd().readFileAlloc(
-                allocator,
+            const data = try std.Io.Dir.cwd().readFileAlloc(
+                io,
                 filename,
-                std.math.maxInt(usize),
+                allocator,
+                .unlimited,
             );
             defer allocator.free(data);
 
@@ -142,6 +144,7 @@ test "input filename" {
 
 test "read input" {
     const allocator = std.testing.allocator;
+    const io = std.testing.io;
 
     const solver: AOCSolver(TestResult) = .init(
         2014,
@@ -154,7 +157,7 @@ test "read input" {
     const filename_test = try solver.input_filename(allocator, true);
     defer allocator.free(filename_test);
 
-    const data = try solver.read_input(allocator, filename_test);
+    const data = try solver.read_input(allocator, io, filename_test);
     defer allocator.free(data);
 
     try std.testing.expect(data.len != 0);
@@ -179,6 +182,7 @@ test "call solve" {
 
 test "call run" {
     const allocator = std.testing.allocator;
+    const io = std.testing.io;
 
     const solver: AOCSolver(TestResult) = .init(
         2014,
@@ -188,12 +192,13 @@ test "call run" {
         TestResult{ .p1 = 1234, .p2 = "solving" },
     );
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 test "wrong result" {
     const allocator = std.testing.allocator;
+    const io = std.testing.io;
 
     const solver: AOCSolver(TestResult) = .init(
         2014,
@@ -203,8 +208,8 @@ test "wrong result" {
         TestResult{ .p1 = 1234, .p2 = "wolving" },
     );
 
-    try std.testing.expectError(error.WrongResult, solver.run(allocator, true));
-    try std.testing.expectError(error.WrongResult, solver.run(allocator, false));
+    try std.testing.expectError(error.WrongResult, solver.run(allocator, io, true));
+    try std.testing.expectError(error.WrongResult, solver.run(allocator, io, false));
 }
 
 pub fn splitlines(allocator: Allocator, buffer: []const u8) ![][]const u8 {

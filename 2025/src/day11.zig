@@ -2,6 +2,7 @@
 // Finding Routes
 
 const std = @import("std");
+const array_hash_map = std.array_hash_map;
 const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
@@ -15,8 +16,8 @@ pub const Result = struct {
     }
 };
 
-const KV = std.StringArrayHashMap([][]const u8);
-const Cache = std.StringArrayHashMap(usize);
+const KV = array_hash_map.String([][]const u8);
+const Cache = array_hash_map.String(usize);
 
 pub fn p1(map: KV, key: []const u8) usize {
     if (std.mem.eql(u8, key, "out")) return 1;
@@ -34,7 +35,7 @@ pub fn p2(map: KV, key: []const u8, dac: bool, fft: bool, cache: *Cache) !usize 
     }
 
     var buf: [5]u8 = undefined;
-    const ck = try std.fmt.bufPrint(
+    const ck = try std.mem.print(
         &buf,
         "{s}{d}{d}",
         .{ key, @intFromBool(dac), @intFromBool(fft) },
@@ -58,12 +59,12 @@ pub fn p2(map: KV, key: []const u8, dac: bool, fft: bool, cache: *Cache) !usize 
 pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     var result: Result = .{ .p1 = 0, .p2 = 0 };
 
-    var map: KV = .init(allocator);
-    defer map.deinit();
+    var map: KV = .empty;
+    defer map.deinit(allocator);
 
-    var cache: Cache = .init(allocator);
-    defer cache.deinit();
-    try cache.ensureTotalCapacity(std.math.pow(u32, 2, 13));
+    var cache: Cache = .empty;
+    defer cache.deinit(allocator);
+    try cache.ensureTotalCapacity(allocator, std.math.pow(u32, 2, 13));
 
     var it = std.mem.splitScalar(u8, data, '\n');
     while (it.next()) |line| {
@@ -72,7 +73,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
         const k = _it.next().?;
         const v = try aoc.iterator2slice([]const u8, allocator, &_it, line.len);
 
-        try map.put(k, v);
+        try map.put(allocator, k, v);
     }
 
     result.p1 = p1(map, "you");
@@ -81,11 +82,9 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     return result;
 }
 
-pub fn main() !void {
-    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const io = init.io;
 
     const solver: aoc.AOCSolver(Result) = .init(
         2025,
@@ -97,8 +96,8 @@ pub fn main() !void {
 
     solver.info();
 
-    try solver.run(allocator, true);
-    try solver.run(allocator, false);
+    try solver.run(allocator, io, true);
+    try solver.run(allocator, io, false);
 }
 
 // EOF -------------------------------------------------------------------------
