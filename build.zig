@@ -77,7 +77,7 @@ pub fn build(b: *std.Build) void {
             const run_step = b.step(name, desc);
             const run_cmd = b.addRunArtifact(exe);
             run_step.dependOn(&run_cmd.step);
-            run_cmd.step.dependOn(b.getInstallStep());
+            run_cmd.step.dependOn(&install_cmd.step);
 
             run_step_year.dependOn(&run_cmd.step);
             run_step_all.dependOn(&run_cmd.step);
@@ -103,7 +103,7 @@ pub fn build(b: *std.Build) void {
     const run_script_step = b.step("script", "AOC Utility Script");
     const run_script_cmd = b.addRunArtifact(script);
     run_script_step.dependOn(&run_script_cmd.step);
-    run_script_cmd.step.dependOn(b.getInstallStep());
+    run_script_cmd.step.dependOn(&install_cmd.step);
     run_script_cmd.addPassthruArgs();
 
     // -------------------------------------------------------------------------
