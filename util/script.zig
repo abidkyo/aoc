@@ -48,7 +48,7 @@ pub fn downloadInputToFile(
         .{ year, day },
     );
     if (Io.Dir.cwd().access(io, filename, .{})) |_| {
-        std.log.info("input already available: {s}", .{filename});
+        std.log.err("input already downloaded: {s}", .{filename});
         return;
     } else |_| {}
 
@@ -111,7 +111,7 @@ pub fn createFiles(allocator: Allocator, io: Io, year: u16, day: u8) !void {
         .{ year, day },
     );
     if (Io.Dir.cwd().access(io, testinput_name, .{})) |_| {
-        std.log.info("file available: {s}", .{testinput_name});
+        std.log.err("file already created: {s}", .{testinput_name});
     } else |_| {
         const testinput_file = try Io.Dir.cwd().createFile(io, testinput_name, .{});
         defer testinput_file.close(io);
@@ -125,7 +125,7 @@ pub fn createFiles(allocator: Allocator, io: Io, year: u16, day: u8) !void {
     );
 
     if (Io.Dir.cwd().access(io, src_name, .{})) |_| {
-        std.log.info("file available: {s}", .{src_name});
+        std.log.err("file already created: {s}", .{src_name});
     } else |_| {
         var template = try Io.Dir.cwd().readFileAlloc(
             io,
