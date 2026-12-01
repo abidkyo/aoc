@@ -4,6 +4,7 @@
 
 | Year                                      | Language    | Repo                                      |
 | ----------------------------------------- | ----------- | ----------------------------------------- |
+| [AOC 2026](https://adventofcode.com/2026) | Zig         | This                                      |
 | [AOC 2025](https://adventofcode.com/2025) | Zig         | This                                      |
 | [AOC 2024](https://adventofcode.com/2024) | Python, Zig | This                                      |
 | [AOC 2023](https://adventofcode.com/2023) | Python      | [aoc23](https://github.com/abidkyo/aoc23) |

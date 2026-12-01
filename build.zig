@@ -42,7 +42,7 @@ pub fn build(b: *std.Build) void {
     // -------------------------------------------------------------------------
 
     const run_step_all = b.step("all", "Run all AOC");
-    for (2015..2026) |year| {
+    for (2015..2027) |year| {
         const run_step_year = b.step(
             b.fmt("{d}", .{year}),
             b.fmt("Run AOC {d}", .{year}),
