@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
 const pos = @import("position");
+const Direction = pos.Direction;
 
 pub const Result = struct {
     p1: u8,
@@ -25,7 +26,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
 
     var curr: pos.Point = pos.origin;
 
-    var d: u2 = pos.dir4.len - 1;
+    var d: u2 = Direction.cardinal.len - 1;
     var n: u8 = 0;
 
     var seen = array_hash_map.Auto(pos.Point, void).empty;
@@ -42,7 +43,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
         n = try std.fmt.parseInt(u8, instr[1..], 10);
 
         for (0..n) |_| {
-            curr = curr + pos.dir4[d].fromEnum();
+            curr = curr + Direction.cardinal[d];
 
             if (seen.contains(curr) and result.p2 == 0) {
                 result.p2 = @intCast(pos.manhattan_distance(curr, pos.origin));

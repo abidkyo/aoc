@@ -7,6 +7,8 @@ const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
 const pos = @import("position");
+const Point = pos.Point;
+const Direction = pos.Direction;
 
 pub const Result = struct {
     p1: usize,
@@ -17,10 +19,10 @@ pub const Result = struct {
     }
 };
 
-const PointSet = array_hash_map.Auto(pos.Point, void);
+const PointSet = array_hash_map.Auto(Point, void);
 
 pub fn removePaper(allocator: Allocator, paper: *PointSet) !usize {
-    var removable = try std.ArrayList(pos.Point).initCapacity(allocator, 512);
+    var removable = try std.ArrayList(Point).initCapacity(allocator, 512);
     defer removable.deinit(allocator);
 
     var it = paper.iterator();
@@ -28,7 +30,7 @@ pub fn removePaper(allocator: Allocator, paper: *PointSet) !usize {
         const p = e.key_ptr.*;
 
         var cnt: u8 = 0;
-        for (pos.dir8_map.values()) |d|
+        for (Direction.all) |d|
             cnt += @intFromBool(paper.contains(p + d));
 
         if (cnt < 4) try removable.append(allocator, p);
@@ -55,7 +57,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
         for (0.., r) |x, c| {
             if (c != '@') continue;
 
-            const p: pos.Point = .{ @intCast(x), @intCast(y) };
+            const p: Point = .{ @intCast(x), @intCast(y) };
             try paper.put(allocator, p, {});
         }
     }

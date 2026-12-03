@@ -5,8 +5,10 @@ const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
 const pos = @import("position");
+const Point = pos.Point;
+const Direction = pos.Direction;
 
-const PointMap = std.AutoHashMap(pos.Point, u8);
+const PointMap = std.AutoHashMap(Point, u8);
 
 pub const Result = struct {
     p1: []const u8,
@@ -43,7 +45,7 @@ pub fn getKeypadMap(allocator: Allocator, keypad_str: []const u8) !PointMap {
         for (0.., line) |x, c| {
             if (c == ' ') continue;
 
-            const p: pos.Point = .{ @intCast(x), @intCast(y) };
+            const p: Point = .{ @intCast(y), @intCast(x) };
             keypad.putAssumeCapacity(p, c);
         }
     }
@@ -51,7 +53,7 @@ pub fn getKeypadMap(allocator: Allocator, keypad_str: []const u8) !PointMap {
     return keypad;
 }
 
-pub fn getCode(allocator: Allocator, lines: [][]const u8, keypad: PointMap, start: pos.Point) ![]const u8 {
+pub fn getCode(allocator: Allocator, lines: [][]const u8, keypad: PointMap, start: Point) ![]const u8 {
     var res = try std.ArrayList(u8).initCapacity(allocator, 8);
     defer res.deinit(allocator);
 
@@ -59,7 +61,7 @@ pub fn getCode(allocator: Allocator, lines: [][]const u8, keypad: PointMap, star
 
     for (lines) |line| {
         for (line) |c| {
-            const dir = pos.Direction.fromString(&.{std.ascii.toLower(c)}).?;
+            const dir = Direction.fromChar(c);
             const np = current + dir;
 
             if (keypad.contains(np)) {
@@ -88,8 +90,8 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
     defer p2_keypad.deinit();
 
     // start at '5'
-    const p1_start: pos.Point = .{ 1, 1 };
-    const p2_start: pos.Point = .{ 0, 2 };
+    const p1_start: Point = .{ 1, 1 };
+    const p2_start: Point = .{ 2, 0 };
 
     result.p1 = try getCode(allocator, lines, p1_keypad, p1_start);
     result.p2 = try getCode(allocator, lines, p2_keypad, p2_start);

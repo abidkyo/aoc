@@ -5,6 +5,8 @@ const Allocator = std.mem.Allocator;
 
 const aoc = @import("aoc");
 const pos = @import("position");
+const Point = pos.Point;
+const Direction = pos.Direction;
 
 pub const Result = struct {
     p1: u32,
@@ -15,12 +17,12 @@ pub const Result = struct {
     }
 };
 
-pub fn dfs(allocator: Allocator, grid: std.AutoHashMap(pos.Point, u8), start: pos.Point, p1: bool) !u32 {
-    var stack = try std.ArrayList(pos.Point).initCapacity(allocator, 8);
+pub fn dfs(allocator: Allocator, grid: std.AutoHashMap(Point, u8), start: Point, p1: bool) !u32 {
+    var stack = try std.ArrayList(Point).initCapacity(allocator, 8);
     defer stack.deinit(allocator);
     try stack.appendBounded(start);
 
-    var seen: std.AutoHashMap(pos.Point, void) = .init(allocator);
+    var seen: std.AutoHashMap(Point, void) = .init(allocator);
     defer seen.deinit();
     try seen.ensureTotalCapacity(grid.count());
 
@@ -36,8 +38,8 @@ pub fn dfs(allocator: Allocator, grid: std.AutoHashMap(pos.Point, u8), start: po
             continue;
         }
 
-        for (pos.dir4) |d| {
-            const np = p + d.fromEnum();
+        for (Direction.cardinal) |d| {
+            const np = p + d;
 
             if (grid.contains(np) and grid.get(np).? -| grid.get(p).? == 1) {
                 try stack.appendBounded(np);
@@ -53,10 +55,10 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
 
     var result: Result = .{ .p1 = 0, .p2 = 0 };
 
-    var start = try std.ArrayList(pos.Point).initCapacity(allocator, 512);
+    var start = try std.ArrayList(Point).initCapacity(allocator, 512);
     defer start.deinit(allocator);
 
-    var grid: std.AutoHashMap(pos.Point, u8) = .init(allocator);
+    var grid: std.AutoHashMap(Point, u8) = .init(allocator);
     defer grid.deinit();
     try grid.ensureTotalCapacity(@intCast(data.len));
 
@@ -65,7 +67,7 @@ pub fn solve(allocator: Allocator, data: []const u8, test_run: bool) !Result {
 
     for (0.., lines) |y, r| {
         for (0.., r) |x, c| {
-            const p: pos.Point = .{ @intCast(x), @intCast(y) };
+            const p: Point = .{ @intCast(x), @intCast(y) };
             const n: u8 = try std.fmt.charToDigit(c, 10);
 
             try grid.put(p, n);
