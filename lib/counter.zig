@@ -74,6 +74,13 @@ pub fn Counter(comptime K: type) type {
             pub fn lessThan(ctx: @This(), a_index: usize, b_index: usize) bool {
                 if (ctx.values[a_index] == ctx.values[b_index]) {
                     // ascending keys
+                    if (K == []const u8) {
+                        return std.mem.order(
+                            u8,
+                            ctx.keys[a_index],
+                            ctx.keys[b_index],
+                        ) == .lt;
+                    }
                     return ctx.keys[a_index] < ctx.keys[b_index];
                 }
                 const less_than: bool = ctx.values[a_index] < ctx.values[b_index];
@@ -134,7 +141,7 @@ test "addFromIterator" {
     try std.testing.expectEqual(counter.get("a"), 1);
 }
 
-test "sort asc/desc" {
+test "sort asc/desc u8 keys" {
     var counter = Counter(u8).empty;
     defer counter.deinit(test_allocator);
 
@@ -146,30 +153,33 @@ test "sort asc/desc" {
     var expected_keys: []const u8 = &.{ 'd', 'c', 'a', 'b', 'z' };
     var expected_values: []const usize = &.{ 1, 2, 3, 3, 4 };
 
-    for (
-        counter.keys(),
-        counter.values(),
-        expected_keys,
-        expected_values,
-    ) |k, v, ek, ev| {
-        try std.testing.expectEqual(k, ek);
-        try std.testing.expectEqual(v, ev);
-    }
+    try std.testing.expectEqualSlices(u8, expected_keys, counter.keys());
+    try std.testing.expectEqualSlices(usize, expected_values, counter.values());
 
     counter.sortDesc();
 
     expected_keys = &.{ 'z', 'a', 'b', 'c', 'd' };
     expected_values = &.{ 4, 3, 3, 2, 1 };
 
-    for (
+    try std.testing.expectEqualSlices(u8, expected_keys, counter.keys());
+    try std.testing.expectEqualSlices(usize, expected_values, counter.values());
+}
+
+test "sort asc string keys" {
+    var counter = Counter([]const u8).empty;
+    defer counter.deinit(test_allocator);
+
+    const strings: [3][]const u8 = .{ "abc", "def", "aab" };
+    var expected: [3][]const u8 = .{ "aab", "abc", "def" };
+
+    try counter.addFromSlice(test_allocator, strings[0..]);
+    counter.sortAsc();
+
+    try std.testing.expectEqualSlices(
+        []const u8,
+        expected[0..],
         counter.keys(),
-        counter.values(),
-        expected_keys,
-        expected_values,
-    ) |k, v, ek, ev| {
-        try std.testing.expectEqual(k, ek);
-        try std.testing.expectEqual(v, ev);
-    }
+    );
 }
 
 test "total" {
