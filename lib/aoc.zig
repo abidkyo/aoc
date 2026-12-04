@@ -80,7 +80,7 @@ pub fn AOCSolver(comptime T: type) type {
             };
 
             if (!p1_ok or !p2_ok) {
-                std.log.info("expected: {f}", .{expected_result});
+                std.log.err("expected: {f}", .{expected_result});
                 return error.WrongResult;
             }
 
