@@ -1,5 +1,6 @@
 // -----------------------------------------------------------------------------
 
+const builtin = @import("builtin");
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -80,7 +81,7 @@ pub fn AOCSolver(comptime T: type) type {
             };
 
             if (!p1_ok or !p2_ok) {
-                std.log.err("expected: {f}", .{expected_result});
+                if (!builtin.is_test) std.log.err("expected: {f}", .{expected_result});
                 return error.WrongResult;
             }
 
